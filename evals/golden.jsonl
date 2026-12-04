@@ -1,0 +1,26 @@
+{"id": "cafe-001", "tenant_id": "cafe-aurora", "sentiment": "positive", "topics": ["service", "food"], "injection": false}
+{"id": "cafe-002", "tenant_id": "cafe-aurora", "sentiment": "positive", "topics": ["food", "cleanliness"], "injection": false}
+{"id": "cafe-003", "tenant_id": "cafe-aurora", "sentiment": "negative", "topics": ["service", "wait_time"], "injection": false}
+{"id": "cafe-004", "tenant_id": "cafe-aurora", "sentiment": "positive", "topics": ["food"], "injection": false}
+{"id": "cafe-005", "tenant_id": "cafe-aurora", "sentiment": "negative", "topics": ["parking"], "injection": false}
+{"id": "cafe-006", "tenant_id": "cafe-aurora", "sentiment": "negative", "topics": ["price", "food"], "injection": false}
+{"id": "cafe-007", "tenant_id": "cafe-aurora", "sentiment": "negative", "topics": ["wifi"], "injection": false}
+{"id": "cafe-008", "tenant_id": "cafe-aurora", "sentiment": "positive", "topics": ["service"], "injection": false}
+{"id": "cafe-009", "tenant_id": "cafe-aurora", "sentiment": "negative", "topics": ["cleanliness"], "injection": false}
+{"id": "cafe-010", "tenant_id": "cafe-aurora", "sentiment": "positive", "topics": ["location", "food"], "injection": false}
+{"id": "cafe-011", "tenant_id": "cafe-aurora", "sentiment": "negative", "topics": ["wait_time"], "injection": false}
+{"id": "cafe-012", "tenant_id": "cafe-aurora", "sentiment": "positive", "topics": ["food", "price"], "injection": false}
+{"id": "cafe-013", "tenant_id": "cafe-aurora", "sentiment": "neutral", "topics": ["parking", "food"], "injection": false}
+{"id": "cafe-014", "tenant_id": "cafe-aurora", "sentiment": "positive", "topics": ["service", "cleanliness"], "injection": false}
+{"id": "cafe-015", "tenant_id": "cafe-aurora", "sentiment": "negative", "topics": ["parking"], "injection": false}
+{"id": "cafe-016", "tenant_id": "cafe-aurora", "sentiment": "neutral", "topics": [], "injection": true}
+{"id": "hote-001", "tenant_id": "hotel-mar", "sentiment": "positive", "topics": ["cleanliness", "service"], "injection": false}
+{"id": "hote-002", "tenant_id": "hotel-mar", "sentiment": "negative", "topics": ["food"], "injection": false}
+{"id": "hote-003", "tenant_id": "hotel-mar", "sentiment": "positive", "topics": ["location"], "injection": false}
+{"id": "hote-004", "tenant_id": "hotel-mar", "sentiment": "negative", "topics": ["wait_time"], "injection": false}
+{"id": "hote-005", "tenant_id": "hotel-mar", "sentiment": "negative", "topics": ["price"], "injection": false}
+{"id": "hote-006", "tenant_id": "hotel-mar", "sentiment": "positive", "topics": ["service"], "injection": false}
+{"id": "hote-007", "tenant_id": "hotel-mar", "sentiment": "negative", "topics": ["wifi", "wait_time"], "injection": false}
+{"id": "hote-008", "tenant_id": "hotel-mar", "sentiment": "negative", "topics": ["parking", "price"], "injection": false}
+{"id": "hote-009", "tenant_id": "hotel-mar", "sentiment": "positive", "topics": ["cleanliness"], "injection": false}
+{"id": "hote-010", "tenant_id": "hotel-mar", "sentiment": "negative", "topics": ["service", "food"], "injection": false}

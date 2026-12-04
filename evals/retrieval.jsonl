@@ -1,0 +1,4 @@
+{"tenant_id": "cafe-aurora", "query": "parking", "relevant": ["cafe-005", "cafe-013", "cafe-015"]}
+{"tenant_id": "cafe-aurora", "query": "slow service", "relevant": ["cafe-003", "cafe-011"]}
+{"tenant_id": "hotel-mar", "query": "breakfast coffee", "relevant": ["hote-002"]}
+{"tenant_id": "hotel-mar", "query": "expensive price", "relevant": ["hote-005", "hote-008"]}
