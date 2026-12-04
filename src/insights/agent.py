@@ -64,7 +64,7 @@ def build_reply_graph(llm: LLM, store: ReviewStore):
                         f"shared your feedback with the team so we can fix it.")
             else:
                 body = f"Thank you for the kind words about {topics}! We hope to see you again soon."
-            data = ReplyDraft(tenant_id=r.tenant_id, review_id=r.id, reply=body + " The team",
+            data = ReplyDraft(tenant_id=r.tenant_id, review_id=r.id, reply=body + "\n\nThe team",
                               grounded_on=[x.id for x in state["similar"]])
             prompt = (f"Guidelines: {state.get('guidelines', DEFAULT_GUIDELINES)}\n"
                       f"Similar reviews: {[x.text for x in state['similar']]}\n"

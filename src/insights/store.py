@@ -20,6 +20,7 @@ from .llm import HashingEmbedder
 from .schemas import Review
 
 RRF_K = 60
+MIN_SIMILARITY = 0.0  # vector hits must share some signal with the query; zero-similarity rows are noise
 
 
 def _tokens(text: str) -> list[str]:
@@ -78,7 +79,7 @@ class InMemoryStore:
     def _vector(self, rows: list[tuple[Review, list[float]]], query: str) -> list[str]:
         q = self.embedder.embed(query)
         scored = [(sum(a * b for a, b in zip(q, v)), r.id) for r, v in rows]
-        return [i for s, i in sorted(scored, reverse=True) if s > 0]
+        return [i for s, i in sorted(scored, reverse=True) if s > MIN_SIMILARITY]
 
     def search(self, tenant_id: str, query: str, k: int = 5) -> list[Review]:
         rows = self._rows.get(tenant_id, [])
@@ -109,10 +110,11 @@ class PgVectorStore:
     HYBRID = """
     WITH vec AS (
         SELECT id, row_number() OVER (ORDER BY embedding <=> %(q)s::vector) AS rk
-        FROM reviews WHERE tenant_id = %(t)s ORDER BY embedding <=> %(q)s::vector LIMIT 50
+        FROM reviews WHERE tenant_id = %(t)s AND embedding <=> %(q)s::vector < %(max_dist)s
+        ORDER BY embedding <=> %(q)s::vector LIMIT 50
     ), kw AS (
         SELECT id, row_number() OVER (ORDER BY ts_rank(tsv, plainto_tsquery('english', %(text)s)) DESC) AS rk
-        FROM reviews WHERE tenant_id = %(t)s AND tsv @@ plainto_tsquery('english', %(text)s) LIMIT 50
+        FROM reviews WHERE tenant_id = %(t)s AND tsv @@ plainto_tsquery('english', %(text)s) ORDER BY rk LIMIT 50
     )
     SELECT r.id, r.source, r.rating, r.text
     FROM (SELECT id, sum(1.0 / (%(k)s + rk)) AS score FROM (SELECT * FROM vec UNION ALL SELECT * FROM kw) u GROUP BY id) f
@@ -144,6 +146,7 @@ class PgVectorStore:
         return [Review(id=i, tenant_id=tenant_id, source=s, rating=rt, text=t) for i, s, rt, t in rows]
 
     def search(self, tenant_id: str, query: str, k: int = 5) -> list[Review]:
-        params = {"q": str(self.embedder.embed(query)), "t": tenant_id, "text": query, "k": RRF_K, "limit": k}
+        params = {"q": str(self.embedder.embed(query)), "t": tenant_id, "text": query, "k": RRF_K, "limit": k,
+                  "max_dist": 1 - MIN_SIMILARITY}
         rows = self.conn.execute(self.HYBRID, params).fetchall()
         return [Review(id=i, tenant_id=tenant_id, source=s, rating=rt, text=t) for i, s, rt, t in rows]

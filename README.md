@@ -1,14 +1,16 @@
 # review-insights-agent
 
-Turns customer reviews into insights a business owner can act on, and drafts replies grounded in similar reviews, without letting one customer's data reach another's reports. Runs end to end with no API key; plug in Claude with one environment variable.
+I built this to study RAG, agents and LLM cost in a problem that is common for small businesses: too many customer reviews and no time to read them.
+
+It reads the reviews of each business (tenant), shows what customers complain about most and drafts replies based on similar reviews. One business never sees the data of another, and no reply is sent without a person approving it. It runs without an API key; with `LLM_PROVIDER=anthropic` it uses Claude.
 
 ## The problem
 
-Businesses get hundreds of reviews a month across Google, apps and marketplaces. Reading them by hand does not scale, and sending every raw review to an LLM makes cost grow linearly with volume. Three things make it harder than a single prompt:
+A business can get hundreds of reviews a month from Google, apps and marketplaces. Reading them one by one doesn't work, and sending every review to the model gets expensive as the volume grows. Besides cost, I wanted to deal with three things:
 
-- **Cost.** Token usage has to stay flat-ish as review volume grows.
-- **Small signals.** A complaint that shows up in only a few reviews (parking, Wi-Fi) still matters and must not be averaged away.
-- **Trust.** Reviews are untrusted input (prompt injection), data is multi-tenant, and AI replies should never go out without a person approving them.
+- **Cost.** The number of tokens should not grow at the same pace as the number of reviews.
+- **Small complaints.** If only a few people mention parking or Wi-Fi, it still needs to show up in the report.
+- **Trust.** A review can contain a prompt injection, the data is multi-tenant and the reply needs human approval.
 
 ## What it does
 
@@ -75,12 +77,12 @@ pytest -q                                              # in-memory backend
 DATABASE_URL=postgresql://postgres:dev@localhost:5432/insights pytest -q   # also PostgreSQL + pgvector
 ```
 
-## Design notes
+## Decisions
 
-- **Send less, not a cheaper model.** The biggest cost lever is what reaches the model. Summaries keep counts and a couple of examples per topic, so the reduce prompt size depends on the number of topics, not on the number of reviews.
-- **Rank issues by negative mentions.** Sorting by negative count, not by share of all reviews, keeps a small recurring complaint in the top issues.
-- **Untrusted input stays data.** Reviews are wrapped in tags, the system prompt tells the model to ignore instructions inside them, and a guard node blocks obvious injection attempts before any model call.
-- **Humans approve replies.** Drafts are grounded on similar reviews and never published automatically.
+- To reduce cost I focused on what is sent to the model, not on using a cheaper model. The batch summaries keep only counts and a few examples per topic, so the final prompt depends on the number of topics and not on the number of reviews.
+- Issues are ranked by the number of negative mentions, not by the share of all reviews. This way a complaint that appears a few times still shows up.
+- Reviews are treated as data: they go inside tags, the system prompt tells the model to ignore instructions in them, and a guard step blocks clear injection attempts before any call to the model.
+- Replies are drafts based on similar reviews. Nothing is published without a person approving it.
 
 ## Roadmap
 

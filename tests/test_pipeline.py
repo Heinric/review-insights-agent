@@ -87,6 +87,9 @@ def test_api_flow(reviews):
     assert client.post("/tenants/cafe-aurora/insights").status_code == 404
     reply = client.post("/tenants/hotel-mar/reviews/hote-002/reply").json()
     assert reply["status"] == "pending_review"
+    assert client.get("/tenants/hotel-mar/search", params={"q": "breakfast", "k": 3}).status_code == 200
+    assert client.get("/tenants/hotel-mar/search", params={"q": ""}).status_code == 422
+    assert client.get("/tenants/hotel-mar/search", params={"q": "x", "k": 10000}).status_code == 422
 
 
 def test_evals_meet_thresholds():
@@ -104,3 +107,5 @@ def test_pgvector_store_hybrid_search_and_isolation(reviews):
     found = store.search("cafe-aurora", "parking", k=5)
     assert {"cafe-005", "cafe-015"} <= {r.id for r in found}
     assert all(r.tenant_id == "cafe-aurora" for r in found)
+    # same results as the in-memory store: unrelated reviews are not padded in to fill k
+    assert [r.id for r in store.search("hotel-mar", "parking", k=5)] == ["hote-008"]

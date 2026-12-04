@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
 from .agent import draft_reply
 from .llm import get_llm
@@ -52,7 +52,8 @@ def create_app(store: ReviewStore | None = None) -> FastAPI:
         return draft_reply(get_llm(), app.state.store, review)
 
     @app.get("/tenants/{tenant_id}/search")
-    def search(tenant_id: str, q: str, k: int = 5) -> list[Review]:
+    def search(tenant_id: str, q: str = Query(min_length=1, max_length=500),
+               k: int = Query(5, ge=1, le=50)) -> list[Review]:
         return app.state.store.search(tenant_id, q, k)
 
     return app
