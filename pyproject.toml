@@ -12,7 +12,7 @@ dependencies = [
   "psycopg[binary]>=3.2",
   "pgvector>=0.3",
   "mcp>=2.3,<3",
-  "opentelemetry-sdk>=1.25,<1.46",
+  "opentelemetry-sdk>=1.25,<1.47",
 ]
 
 [project.optional-dependencies]
