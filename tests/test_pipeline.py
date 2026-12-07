@@ -59,8 +59,9 @@ def test_report_surfaces_small_but_recurring_issue(reviews):
 
 
 def test_map_reduce_cuts_tokens_at_volume(reviews):
-    volume = [r.model_copy(update={"id": f"{r.id}-{n}"}) for n in range(30) for r in reviews
-              if r.tenant_id == "hotel-mar"]
+    volume = [
+        r.model_copy(update={"id": f"{r.id}-{n}"}) for n in range(30) for r in reviews if r.tenant_id == "hotel-mar"
+    ]
     summary, _ = map_batch(OfflineLLM(), "hotel-mar", volume)
     assert token_savings(volume, [summary])["reduction"] > 0.5
 
@@ -109,16 +110,19 @@ def test_api_requires_the_key_of_the_same_tenant(reviews):
     hotel = [json.loads(r.model_dump_json()) for r in reviews if r.tenant_id == "hotel-mar"]
     client.post("/tenants/hotel-mar/reviews", json=hotel, headers={"X-API-Key": HOTEL_KEY})
     search = "/tenants/hotel-mar/search?q=parking"
-    assert client.get(search).status_code == 401                                        # no key
+    assert client.get(search).status_code == 401  # no key
     assert client.get(search, headers={"X-API-Key": "wrong-key-0123456789abcdef"}).status_code == 401
-    assert client.get(search, headers={"X-API-Key": CAFE_KEY}).status_code == 401       # another tenant's key
+    assert client.get(search, headers={"X-API-Key": CAFE_KEY}).status_code == 401  # another tenant's key
     assert client.get("/tenants/unknown/search?q=x", headers={"X-API-Key": HOTEL_KEY}).status_code == 401
     assert client.get(search, headers={"X-API-Key": HOTEL_KEY}).status_code == 200
 
 
 def test_api_denies_everything_without_configured_keys():
     client = TestClient(create_app(InMemoryStore(), TenantKeys({})))
-    assert client.get("/tenants/hotel-mar/search?q=x", headers={"X-API-Key": "anything-0123456789abcdef"}).status_code == 401
+    assert (
+        client.get("/tenants/hotel-mar/search?q=x", headers={"X-API-Key": "anything-0123456789abcdef"}).status_code
+        == 401
+    )
     assert client.get("/health").status_code == 200
 
 

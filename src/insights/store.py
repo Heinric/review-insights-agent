@@ -103,7 +103,7 @@ class PgVectorStore:
         source text NOT NULL,
         rating int,
         text text NOT NULL,
-        embedding vector(%(dim)s) NOT NULL,
+        embedding vector({dim}) NOT NULL,
         tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', text)) STORED,
         PRIMARY KEY (tenant_id, id)
     );
@@ -128,10 +128,13 @@ class PgVectorStore:
 
     def __init__(self, dsn: str, embedder: HashingEmbedder | None = None) -> None:
         import psycopg
+        from psycopg import sql
 
         self.embedder = embedder or HashingEmbedder()
         self.conn = psycopg.connect(dsn, autocommit=True)
-        self.conn.execute(self.SCHEMA % {"dim": self.embedder.dim})
+        # DDL cannot take bind parameters; psycopg.sql renders the dimension as a literal, never as raw text.
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query -- psycopg.sql composition, not raw text
+        self.conn.execute(sql.SQL(self.SCHEMA).format(dim=sql.Literal(int(self.embedder.dim))))
 
     def add(self, reviews: list[Review]) -> None:
         with self.conn.cursor() as cur:
@@ -157,7 +160,13 @@ class PgVectorStore:
         return Review(id=row[0], tenant_id=tenant_id, source=row[1], rating=row[2], text=row[3]) if row else None
 
     def search(self, tenant_id: str, query: str, k: int = 5) -> list[Review]:
-        params = {"q": str(self.embedder.embed(query)), "t": tenant_id, "text": query, "k": RRF_K, "limit": k,
-                  "max_dist": 1 - MIN_SIMILARITY}
+        params = {
+            "q": str(self.embedder.embed(query)),
+            "t": tenant_id,
+            "text": query,
+            "k": RRF_K,
+            "limit": k,
+            "max_dist": 1 - MIN_SIMILARITY,
+        }
         rows = self.conn.execute(self.HYBRID, params).fetchall()
         return [Review(id=i, tenant_id=tenant_id, source=s, rating=rt, text=t) for i, s, rt, t in rows]

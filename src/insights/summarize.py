@@ -53,8 +53,9 @@ def map_batch(llm: LLM, tenant_id: str, reviews: list[Review]) -> tuple[BatchSum
     return summary, analyses
 
 
-def reduce_summaries(llm: LLM, tenant_id: str, summaries: list[BatchSummary],
-                     analyses: list[ReviewAnalysis], top_n: int = 3) -> InsightReport:
+def reduce_summaries(
+    llm: LLM, tenant_id: str, summaries: list[BatchSummary], analyses: list[ReviewAnalysis], top_n: int = 3
+) -> InsightReport:
     total = sum(s.review_count for s in summaries)
     sentiments = Counter()
     topics: Counter[str] = Counter()
@@ -66,18 +67,29 @@ def reduce_summaries(llm: LLM, tenant_id: str, summaries: list[BatchSummary],
     # Rank by negative mentions: a small but recurring complaint still surfaces.
     ranked = sorted(topics, key=lambda t: (negative_by_topic[t], topics[t]), reverse=True)
     issues = [
-        TopicInsight(topic=t, mentions=topics[t], negative_share=round(negative_by_topic[t] / topics[t], 2),
-                     suggestion=SUGGESTIONS.get(t, "Investigate the complaints on this topic."))
-        for t in ranked if negative_by_topic[t] > 0
+        TopicInsight(
+            topic=t,
+            mentions=topics[t],
+            negative_share=round(negative_by_topic[t] / topics[t], 2),
+            suggestion=SUGGESTIONS.get(t, "Investigate the complaints on this topic."),
+        )
+        for t in ranked
+        if negative_by_topic[t] > 0
     ][:top_n]
     highlights = [p for a in analyses if a.sentiment is Sentiment.positive for p in a.praise][:3]
-    draft = InsightReport(tenant_id=tenant_id, review_count=total,
-                          sentiment_counts={s: sentiments.get(s, 0) for s in Sentiment},
-                          top_issues=issues, highlights=highlights)
+    draft = InsightReport(
+        tenant_id=tenant_id,
+        review_count=total,
+        sentiment_counts={s: sentiments.get(s, 0) for s in Sentiment},
+        top_issues=issues,
+        highlights=highlights,
+    )
 
     # The reduce prompt carries only the compact summaries, never the raw reviews.
-    prompt = ("Write the insight report for the business owner from these batch summaries.\n<<DATA>>"
-              + draft.model_dump_json())
+    prompt = (
+        "Write the insight report for the business owner from these batch summaries.\n<<DATA>>"
+        + draft.model_dump_json()
+    )
     report = llm.complete(prompt, InsightReport)
     report.tokens_used = getattr(llm, "tokens_used", 0)
     return report
@@ -86,7 +98,7 @@ def reduce_summaries(llm: LLM, tenant_id: str, summaries: list[BatchSummary],
 def summarize(llm: LLM, tenant_id: str, reviews: list[Review], batch_size: int = 20) -> InsightReport:
     summaries, analyses = [], []
     for i in range(0, len(reviews), batch_size):
-        s, a = map_batch(llm, tenant_id, reviews[i:i + batch_size])
+        s, a = map_batch(llm, tenant_id, reviews[i : i + batch_size])
         summaries.append(s)
         analyses.extend(a)
     return reduce_summaries(llm, tenant_id, summaries, analyses)
@@ -96,5 +108,4 @@ def token_savings(reviews: list[Review], summaries: list[BatchSummary]) -> dict[
     """Tokens the final (largest) prompt would cost with raw reviews vs. with batch summaries."""
     raw = sum(estimate_tokens(r.text) for r in reviews)
     compact = sum(estimate_tokens(json.dumps(s.model_dump(mode="json"))) for s in summaries)
-    return {"raw_tokens": raw, "summary_tokens": compact,
-            "reduction": round(1 - compact / raw, 3) if raw else 0.0}
+    return {"raw_tokens": raw, "summary_tokens": compact, "reduction": round(1 - compact / raw, 3) if raw else 0.0}

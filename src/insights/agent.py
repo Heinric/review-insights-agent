@@ -60,21 +60,32 @@ def build_reply_graph(llm: LLM, store: ReviewStore):
         with step("draft", r.tenant_id, llm):
             topics = ", ".join(a.topics) or "your visit"
             if a.sentiment is Sentiment.negative:
-                body = (f"Thank you for telling us about {topics}. We are sorry it fell short and we have "
-                        f"shared your feedback with the team so we can fix it.")
+                body = (
+                    f"Thank you for telling us about {topics}. We are sorry it fell short and we have "
+                    f"shared your feedback with the team so we can fix it."
+                )
             else:
                 body = f"Thank you for the kind words about {topics}! We hope to see you again soon."
-            data = ReplyDraft(tenant_id=r.tenant_id, review_id=r.id, reply=body + "\n\nThe team",
-                              grounded_on=[x.id for x in state["similar"]])
-            prompt = (f"Guidelines: {state.get('guidelines', DEFAULT_GUIDELINES)}\n"
-                      f"Similar reviews: {[x.text for x in state['similar']]}\n"
-                      f"Review to answer: <review>{r.text}</review>\n<<DATA>>{data.model_dump_json()}")
+            data = ReplyDraft(
+                tenant_id=r.tenant_id,
+                review_id=r.id,
+                reply=body + "\n\nThe team",
+                grounded_on=[x.id for x in state["similar"]],
+            )
+            prompt = (
+                f"Guidelines: {state.get('guidelines', DEFAULT_GUIDELINES)}\n"
+                f"Similar reviews: {[x.text for x in state['similar']]}\n"
+                f"Review to answer: <review>{r.text}</review>\n<<DATA>>{data.model_dump_json()}"
+            )
             return {"draft": llm.complete(prompt, ReplyDraft)}
 
     def blocked_reply(state: ReplyState) -> ReplyState:
         r = state["review"]
-        return {"draft": ReplyDraft(tenant_id=r.tenant_id, review_id=r.id, reply="", grounded_on=[],
-                                    status="blocked_for_review")}
+        return {
+            "draft": ReplyDraft(
+                tenant_id=r.tenant_id, review_id=r.id, reply="", grounded_on=[], status="blocked_for_review"
+            )
+        }
 
     g = StateGraph(ReplyState)
     g.add_node("guard", guard)

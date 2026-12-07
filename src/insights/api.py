@@ -67,8 +67,9 @@ def create_app(store: ReviewStore | None = None, keys: TenantKeys | None = None)
         return draft_reply(get_llm(), app.state.store, review)
 
     @app.get("/tenants/{tenant_id}/search")
-    def search(tenant_id: Tenant, q: str = Query(min_length=1, max_length=500),
-               k: int = Query(5, ge=1, le=50)) -> list[Review]:
+    def search(
+        tenant_id: Tenant, q: str = Query(min_length=1, max_length=500), k: int = Query(5, ge=1, le=50)
+    ) -> list[Review]:
         return app.state.store.search(tenant_id, q, k)
 
     return app

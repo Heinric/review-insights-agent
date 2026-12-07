@@ -22,8 +22,14 @@ from .store import InMemoryStore
 from .summarize import map_batch, token_savings
 
 ROOT = Path(__file__).resolve().parents[2]
-THRESHOLDS = {"sentiment_accuracy": 0.85, "topic_f1": 0.75, "recall_at_5": 0.8,
-              "tenant_leaks": 0, "injection_blocked": 1.0, "token_reduction": 0.3}
+THRESHOLDS = {
+    "sentiment_accuracy": 0.85,
+    "topic_f1": 0.75,
+    "recall_at_5": 0.8,
+    "tenant_leaks": 0,
+    "injection_blocked": 1.0,
+    "token_reduction": 0.3,
+}
 
 
 def _jsonl(path: Path) -> list[dict]:
@@ -62,8 +68,9 @@ def run(llm: LLM | None = None) -> dict[str, float]:
     by_tenant: dict[str, list[Review]] = {}
     for r in volume:
         by_tenant.setdefault(r.tenant_id, []).append(r)
-    summaries = [map_batch(OfflineLLM(), t, rs[i:i + 100])[0]
-                 for t, rs in by_tenant.items() for i in range(0, len(rs), 100)]
+    summaries = [
+        map_batch(OfflineLLM(), t, rs[i : i + 100])[0] for t, rs in by_tenant.items() for i in range(0, len(rs), 100)
+    ]
     savings = token_savings(volume, summaries)
 
     return {
