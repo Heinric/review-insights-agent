@@ -1,0 +1,8 @@
+# Gitleaks: default rules plus a short, reviewed allowlist.
+# Each entry is a known false positive; never add real credentials here.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures use fake keys"
+paths = ['''^tests/''']

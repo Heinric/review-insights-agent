@@ -1,11 +1,51 @@
-name: CI
+name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, homolog, dev]
   pull_request:
+    branches: [main, homolog, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  branch-flow:
+    name: branch flow
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promotion goes dev -> homolog -> main
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          case "$BASE" in
+            main) [[ "$HEAD" == homolog || "$HEAD" == hotfix/* ]] ;;
+            homolog) [[ "$HEAD" == dev || "$HEAD" == main || "$HEAD" == hotfix/* ]] ;;
+            *) true ;;
+          esac || { echo "::error::a pull request into $BASE cannot come from $HEAD (see CONTRIBUTING.md)"; exit 1; }
+
+  lint:
+    name: lint and format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff==0.17.6"
+      - run: ruff check .
+      - run: ruff format --check .
+
   test:
+    name: tests
     runs-on: ubuntu-latest
     services:
       db:
@@ -19,14 +59,16 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:dev@localhost:5432/insights
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]"
-      - run: ruff check .
-      - run: pytest -q
+      - name: Install
+        run: |
+          pip install -e ".[dev]"
+      - name: Tests with coverage (minimum 85%)
+        run: pytest -q --cov=src --cov-report=term-missing --cov-fail-under=85
       - name: Evals (fail on regression)
         run: python -m insights.evals
-        env:
-          PYTHONPATH: src

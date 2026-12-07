@@ -4,3 +4,8 @@ __pycache__/
 .env
 .pytest_cache/
 .ruff_cache/
+
+# Semgrep rules checked out by the security workflow
+.semgrep-rules/
+.coverage
+coverage.xml

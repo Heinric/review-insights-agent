@@ -1,0 +1,4 @@
+# DL3013 asks to pin every package passed to pip install. Here pip installs this project itself;
+# its dependency ranges live in pyproject.toml and are audited by pip-audit and Grype in CI.
+ignored:
+  - DL3013
