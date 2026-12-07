@@ -39,6 +39,7 @@ def rrf(rankings: list[list[str]], k: int = RRF_K) -> list[str]:
 class ReviewStore(Protocol):
     def add(self, reviews: list[Review]) -> None: ...
     def all(self, tenant_id: str) -> list[Review]: ...
+    def get(self, tenant_id: str, review_id: str) -> Review | None: ...
     def search(self, tenant_id: str, query: str, k: int = 5) -> list[Review]: ...
 
 
@@ -55,6 +56,9 @@ class InMemoryStore:
 
     def all(self, tenant_id: str) -> list[Review]:
         return [r for r, _ in self._rows.get(tenant_id, [])]
+
+    def get(self, tenant_id: str, review_id: str) -> Review | None:
+        return next((r for r, _ in self._rows.get(tenant_id, []) if r.id == review_id), None)
 
     def _bm25(self, rows: list[tuple[Review, list[float]]], query: str, k1: float = 1.5, b: float = 0.75) -> list[str]:
         docs = [_tokens(r.text) for r, _ in rows]
@@ -135,7 +139,8 @@ class PgVectorStore:
                 cur.execute(
                     "INSERT INTO reviews (tenant_id, id, source, rating, text, embedding) "
                     "VALUES (%s, %s, %s, %s, %s, %s::vector) ON CONFLICT (tenant_id, id) DO UPDATE "
-                    "SET text = EXCLUDED.text, rating = EXCLUDED.rating, embedding = EXCLUDED.embedding",
+                    "SET source = EXCLUDED.source, text = EXCLUDED.text, rating = EXCLUDED.rating, "
+                    "embedding = EXCLUDED.embedding",
                     (r.tenant_id, r.id, r.source, r.rating, r.text, str(self.embedder.embed(r.text))),
                 )
 
@@ -144,6 +149,12 @@ class PgVectorStore:
             "SELECT id, source, rating, text FROM reviews WHERE tenant_id = %s ORDER BY id", (tenant_id,)
         ).fetchall()
         return [Review(id=i, tenant_id=tenant_id, source=s, rating=rt, text=t) for i, s, rt, t in rows]
+
+    def get(self, tenant_id: str, review_id: str) -> Review | None:
+        row = self.conn.execute(
+            "SELECT id, source, rating, text FROM reviews WHERE tenant_id = %s AND id = %s", (tenant_id, review_id)
+        ).fetchone()
+        return Review(id=row[0], tenant_id=tenant_id, source=row[1], rating=row[2], text=row[3]) if row else None
 
     def search(self, tenant_id: str, query: str, k: int = 5) -> list[Review]:
         params = {"q": str(self.embedder.embed(query)), "t": tenant_id, "text": query, "k": RRF_K, "limit": k,

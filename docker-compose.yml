@@ -14,6 +14,8 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:dev@db:5432/insights
       LLM_PROVIDER: ${LLM_PROVIDER:-offline}
+      # local demo keys only; in any real deployment pass them from a secret store
+      TENANT_API_KEYS: ${TENANT_API_KEYS:-cafe-aurora:demo-cafe-aurora-key-not-secret,hotel-mar:demo-hotel-mar-key-not-secret}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports: ["8000:8000"]
     depends_on:

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from insights import evals
 from insights.agent import draft_reply
 from insights.api import create_app
+from insights.auth import TenantKeys
 from insights.llm import OfflineLLM
 from insights.schemas import Review, Sentiment
 from insights.store import InMemoryStore, rrf
@@ -77,19 +78,63 @@ def test_prompt_injection_is_blocked(store, reviews):
     assert draft_reply(OfflineLLM(), store, attack).status == "blocked_for_review"
 
 
+HOTEL_KEY = "hotel-key-0123456789abcdef"
+CAFE_KEY = "cafe-key-0123456789abcdef0"
+
+
+def api_client() -> TestClient:
+    keys = TenantKeys({"hotel-mar": HOTEL_KEY, "cafe-aurora": CAFE_KEY})
+    return TestClient(create_app(InMemoryStore(), keys))
+
+
 def test_api_flow(reviews):
-    client = TestClient(create_app(InMemoryStore()))
+    client = api_client()
+    client.headers["X-API-Key"] = HOTEL_KEY
     hotel = [json.loads(r.model_dump_json()) for r in reviews if r.tenant_id == "hotel-mar"]
     assert client.post("/tenants/hotel-mar/reviews", json=hotel).json() == {"ingested": len(hotel)}
+    assert client.post("/tenants/hotel-mar/reviews", json=hotel).json() == {"ingested": len(hotel)}  # idempotent
     assert client.post("/tenants/hotel-mar/reviews", json=[{**hotel[0], "tenant_id": "other"}]).status_code == 400
     report = client.post("/tenants/hotel-mar/insights").json()
     assert report["review_count"] == len(hotel)
-    assert client.post("/tenants/cafe-aurora/insights").status_code == 404
     reply = client.post("/tenants/hotel-mar/reviews/hote-002/reply").json()
     assert reply["status"] == "pending_review"
+    assert client.post("/tenants/hotel-mar/reviews/nope/reply").status_code == 404
     assert client.get("/tenants/hotel-mar/search", params={"q": "breakfast", "k": 3}).status_code == 200
     assert client.get("/tenants/hotel-mar/search", params={"q": ""}).status_code == 422
     assert client.get("/tenants/hotel-mar/search", params={"q": "x", "k": 10000}).status_code == 422
+
+
+def test_api_requires_the_key_of_the_same_tenant(reviews):
+    client = api_client()
+    hotel = [json.loads(r.model_dump_json()) for r in reviews if r.tenant_id == "hotel-mar"]
+    client.post("/tenants/hotel-mar/reviews", json=hotel, headers={"X-API-Key": HOTEL_KEY})
+    search = "/tenants/hotel-mar/search?q=parking"
+    assert client.get(search).status_code == 401                                        # no key
+    assert client.get(search, headers={"X-API-Key": "wrong-key-0123456789abcdef"}).status_code == 401
+    assert client.get(search, headers={"X-API-Key": CAFE_KEY}).status_code == 401       # another tenant's key
+    assert client.get("/tenants/unknown/search?q=x", headers={"X-API-Key": HOTEL_KEY}).status_code == 401
+    assert client.get(search, headers={"X-API-Key": HOTEL_KEY}).status_code == 200
+
+
+def test_api_denies_everything_without_configured_keys():
+    client = TestClient(create_app(InMemoryStore(), TenantKeys({})))
+    assert client.get("/tenants/hotel-mar/search?q=x", headers={"X-API-Key": "anything-0123456789abcdef"}).status_code == 401
+    assert client.get("/health").status_code == 200
+
+
+def test_key_configuration_is_validated():
+    assert TenantKeys.from_env("a:" + "k" * 24).allows("a", "k" * 24)
+    with pytest.raises(ValueError):
+        TenantKeys.from_env("a:short")
+    with pytest.raises(ValueError):
+        TenantKeys.from_env("missing-separator")
+
+
+def test_large_batches_are_rejected(reviews):
+    client = api_client()
+    one = json.loads(reviews[0].model_dump_json())
+    batch = [{**one, "id": f"r{i}", "tenant_id": "cafe-aurora"} for i in range(1001)]
+    assert client.post("/tenants/cafe-aurora/reviews", json=batch, headers={"X-API-Key": CAFE_KEY}).status_code == 413
 
 
 def test_evals_meet_thresholds():
@@ -109,3 +154,5 @@ def test_pgvector_store_hybrid_search_and_isolation(reviews):
     assert all(r.tenant_id == "cafe-aurora" for r in found)
     # same results as the in-memory store: unrelated reviews are not padded in to fill k
     assert [r.id for r in store.search("hotel-mar", "parking", k=5)] == ["hote-008"]
+    assert store.get("cafe-aurora", "cafe-005").tenant_id == "cafe-aurora"
+    assert store.get("hotel-mar", "cafe-005") is None  # an id from another tenant is not found

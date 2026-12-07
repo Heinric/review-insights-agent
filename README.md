@@ -28,7 +28,7 @@ MCP server: search_reviews, get_insights        OpenTelemetry spans with token c
 
 - **Map-reduce summarization** (`summarize.py`): reviews are analyzed into typed outputs, compressed into batch summaries, and the final report is generated from the summaries only. At 30x the sample volume, the final prompt is about **78% smaller** than sending the raw reviews (measured by the eval suite).
 - **Hybrid retrieval** (`store.py`): BM25 and vector rankings fused with Reciprocal Rank Fusion, in memory or in a single SQL statement on PostgreSQL + pgvector (HNSW + GIN indexes).
-- **Tenant isolation by construction**: every store method requires a tenant; the API checks that payloads match the tenant in the path.
+- **Tenant isolation by construction**: every route needs the tenant's own API key (`X-API-Key`), every store method requires a tenant, and the API checks that payloads match the tenant in the path. Keys are compared as SHA-256 digests in constant time; a key from another tenant gets the same 401 as a wrong key, and with no keys configured every tenant route is closed.
 - **Structured outputs** (`schemas.py`): every LLM result is validated against a pydantic model.
 - **Reply agent** (`agent.py`): a LangGraph state machine that blocks prompt-injection attempts, grounds the draft on similar reviews of the same tenant and always ends in `pending_review` for a person to approve.
 - **MCP server** (`mcp_server.py`): exposes `search_reviews` and `get_insights` to any MCP client.
@@ -46,6 +46,7 @@ Without Docker:
 
 ```bash
 pip install -e ".[dev]"
+export TENANT_API_KEYS="cafe-aurora:<a long random key>,hotel-mar:<another key>"
 uvicorn insights.api:app --reload  # in-memory store
 python -m insights.evals           # offline eval suite
 python -m insights.mcp_server      # MCP server over stdio
