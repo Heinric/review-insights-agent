@@ -1,4 +1,9 @@
 FROM python:3.12-slim
+# Security updates for the Debian packages of the base image (OpenSSL, for example) that the
+# upstream tag has not picked up yet. Grype fails the build on high or critical ones with a fix.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
