@@ -12,6 +12,7 @@ Nothing is published: every draft ends as `pending_review` for a person to appro
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -30,6 +31,13 @@ INJECTION = re.compile(
 DEFAULT_GUIDELINES = "Be warm and brief, thank the customer, never promise refunds, sign as 'The team'."
 
 
+def normalize(text: str) -> str:
+    """Full-width letters (NFKC) and invisible format characters (zero-width spaces) are a cheap
+    way around keyword rules, so detection runs on a normalized copy. The stored review is unchanged."""
+    text = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+
+
 class ReplyState(TypedDict, total=False):
     review: Review
     guidelines: str
@@ -41,7 +49,7 @@ class ReplyState(TypedDict, total=False):
 
 def build_reply_graph(llm: LLM, store: ReviewStore):
     def guard(state: ReplyState) -> ReplyState:
-        return {"blocked": bool(INJECTION.search(state["review"].text))}
+        return {"blocked": bool(INJECTION.search(normalize(state["review"].text)))}
 
     def analyze(state: ReplyState) -> ReplyState:
         r = state["review"]

@@ -32,7 +32,7 @@ MCP server: search_reviews, get_insights        OpenTelemetry spans with token c
 - **Hybrid retrieval** (`store.py`): BM25 and vector rankings fused with Reciprocal Rank Fusion, in memory or in a single SQL statement on PostgreSQL + pgvector (HNSW + GIN indexes).
 - **Tenant isolation by construction**: every route needs the tenant's own API key (`X-API-Key`), every store method requires a tenant, and the API checks that payloads match the tenant in the path. Keys are compared as SHA-256 digests in constant time; a key from another tenant gets the same 401 as a wrong key, and with no keys configured every tenant route is closed.
 - **Structured outputs** (`schemas.py`): every LLM result is validated against a pydantic model.
-- **Reply agent** (`agent.py`): a LangGraph state machine that blocks prompt-injection attempts, grounds the draft on similar reviews of the same tenant and always ends in `pending_review` for a person to approve.
+- **Reply agent** (`agent.py`): a LangGraph state machine that blocks prompt-injection attempts (also hidden with full-width or invisible characters), grounds the draft on similar reviews of the same tenant and always ends in `pending_review` for a person to approve.
 - **MCP server** (`mcp_server.py`): exposes `search_reviews` and `get_insights` to any MCP client.
 - **Evals** (`evals.py`): sentiment accuracy, topic F1, retrieval recall@5, tenant leaks, injection blocking and token reduction, with thresholds that fail CI.
 - **Tracing** (`tracing.py`): one span per step with tenant and token counts.
