@@ -3,6 +3,9 @@
 [extend]
 useDefault = true
 
-[[allowlists]]
+# [allowlist] (singular): gitleaks-action v3 runs gitleaks 8.24.3, which ignores
+# the [[allowlists]] table added in 8.25. Push and PR scans only see the new
+# commits, so this showed up only in the weekly full-history scan.
+[allowlist]
 description = "Test fixtures use fake keys"
 paths = ['''^tests/''']
