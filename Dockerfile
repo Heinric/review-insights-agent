@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 # Security updates for the Debian packages of the base image (OpenSSL, for example) that the
 # upstream tag has not picked up yet. Grype fails the build on high or critical ones with a fix.
 # The upgrade is deliberate, so Semgrep's avoid-apt-get-upgrade is suppressed on this line.
